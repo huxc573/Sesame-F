@@ -88,6 +88,15 @@ const val BINDING_GLASS_REFRACTION = "glassRefraction"
 const val BINDING_CLASSIC_TEXT_STYLE = "classicTextStyle"
 const val BINDING_REPLACE_HOME_ONLY = "replaceHomeOnly"
 const val BINDING_LOG_CATEGORY_STYLE = "logCategoryStyle"
+const val BINDING_STATS_ORDER = "statsOrder"
+
+/** 首页「今年数据 / 本月数据 / 今日数据」三块卡片允许的显示顺序与默认值 */
+const val STATS_ORDER_DEFAULT = "year-month-day"
+val STATS_ORDER_VALUES = setOf(
+    "year-month-day", "year-day-month",
+    "month-day-year", "day-month-year",
+    "month-year-day", "day-year-month"
+)
 /** 内置主题专属的页面背景色绑定：只由宿主读取渲染，不开放给主题包声明 */
 const val BINDING_BACKDROP_STYLE = "backdropStyle"
 /** 深色模式专用壁纸：与 [BINDING_BACKDROP_STYLE] 组成一对，随深浅模式自动切换 */
@@ -100,7 +109,8 @@ val SUPPORTED_SETTING_BINDINGS = listOf(
     BINDING_GLASS_REFRACTION,
     BINDING_CLASSIC_TEXT_STYLE,
     BINDING_REPLACE_HOME_ONLY,
-    BINDING_LOG_CATEGORY_STYLE
+    BINDING_LOG_CATEGORY_STYLE,
+    BINDING_STATS_ORDER
 )
 
 enum class ThemeSettingType(val jsonName: String) {

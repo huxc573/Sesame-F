@@ -273,6 +273,17 @@ object ThemePrefs {
         return value != "tabs"
     }
 
+    /** 首页统计三块卡片的显示顺序（声明式主题可声明 statsOrder 设置；默认今年→本月→今日） */
+    fun statsOrderFor(theme: ThemePackage): String {
+        val def = theme.effectiveSettings().firstOrNull { it.binding == BINDING_STATS_ORDER }
+        val value = if (def != null) {
+            settingValueFor(theme, def.key).ifBlank { def.defaultValue }
+        } else {
+            theme.fixedBindings[BINDING_STATS_ORDER] ?: STATS_ORDER_DEFAULT
+        }
+        return value.takeIf { it in STATS_ORDER_VALUES } ?: STATS_ORDER_DEFAULT
+    }
+
     fun hostStyle(dark: Boolean): HostThemeStyle? {
         val pkg = activeTheme
         if (!pkg.isDeclarative || replaceHomeOnly || classicTextStyle != "theme") return null

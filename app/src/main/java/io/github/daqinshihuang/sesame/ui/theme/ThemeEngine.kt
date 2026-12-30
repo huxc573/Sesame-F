@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -140,6 +141,8 @@ class ThemeTypography {
 }
 
 val LocalThemeTypography = staticCompositionLocalOf { ThemeTypography() }
+/** 首页统计三块卡片的显示顺序（year / month / day 的排列），由当前主题的 statsOrder 设置提供 */
+val LocalThemeStatsOrder = compositionLocalOf { STATS_ORDER_DEFAULT }
 private const val MAX_CUSTOM_RANGE_DAYS = 366L
 
 private enum class RangePreset(val label: String) {
@@ -181,10 +184,12 @@ fun ThemeDeclarativePage(
     val palette = remember(theme, state.darkTheme) { resolveThemePalette(theme.tokens, state.darkTheme) }
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = palette.background)
     val typography = remember { ThemeTypography() }
+    val statsOrder = ThemePrefs.statsOrderFor(theme)
     CompositionLocalProvider(
         LocalThemePalette provides palette,
         LocalThemeTokens provides theme.tokens,
         LocalThemeTypography provides typography,
+        LocalThemeStatsOrder provides statsOrder,
         LocalLiquidGlassBackdrop provides pageBackdrop
     ) {
         Box(modifier.fillMaxSize()) {
@@ -692,116 +697,184 @@ private fun TopStatsSection(
         formatGrams(page.yearHelped),
         formatGrams(page.yearWatered)
     )
+    val statsOrder = LocalThemeStatsOrder.current
+    val statsGroups = statsOrderGroups(statsOrder)
 
-    ThemeCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (state.hasPermission) Modifier else Modifier.clickable(
-                    role = Role.Button,
-                    onClick = onRequestPermission
-                )
-            )
-            .then(
-                if (canSwipe) Modifier.pointerInput(pages.map { it.uid }) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { dragAccum = 0f },
-                        onDragCancel = { dragAccum = 0f },
-                        onDragEnd = {
-                            if (dragAccum < -48.dp.toPx() && topPage < pages.lastIndex) {
-                                topPage += 1
-                            } else if (dragAccum > 48.dp.toPx() && topPage > 0) {
-                                topPage -= 1
-                            }
-                            dragAccum = 0f
-                        },
-                        onHorizontalDrag = { change, dragAmount ->
-                            change.consume()
-                            dragAccum += dragAmount
+    Column(Modifier.fillMaxWidth()) {
+        statsGroups.forEachIndexed { index, group ->
+            if (index > 0) Spacer(Modifier.height(6.dp))
+            if (group.size == 2) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    group.forEach { tag ->
+                        StatsPeriodCard(tag, page, palette, Modifier.weight(1f))
+                    }
+                }
+            } else if (group[0] == "year") {
+                ThemeCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (state.hasPermission) Modifier else Modifier.clickable(
+                                role = Role.Button,
+                                onClick = onRequestPermission
+                            )
+                        )
+                        .then(
+                            if (canSwipe) Modifier.pointerInput(pages.map { it.uid }) {
+                                detectHorizontalDragGestures(
+                                    onDragStart = { dragAccum = 0f },
+                                    onDragCancel = { dragAccum = 0f },
+                                    onDragEnd = {
+                                        if (dragAccum < -48.dp.toPx() && topPage < pages.lastIndex) {
+                                            topPage += 1
+                                        } else if (dragAccum > 48.dp.toPx() && topPage > 0) {
+                                            topPage -= 1
+                                        }
+                                        dragAccum = 0f
+                                    },
+                                    onHorizontalDrag = { change, dragAmount ->
+                                        change.consume()
+                                        dragAccum += dragAmount
+                                    }
+                                )
+                            } else Modifier
+                        ),
+                    padding = 10.dp
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        top.yukonga.miuix.kmp.basic.Icon(
+                            imageVector = Icons.Filled.BarChart,
+                            contentDescription = null,
+                            tint = palette.green,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        BasicText(
+                            text = "今年数据",
+                            style = themeStyle(typography.sectionTitle, palette.textPrimary, FontWeight.Bold),
+                            maxLines = 1
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        BasicText(
+                            text = yearSubtitle,
+                            style = themeStyle(typography.chipLabel, palette.textSecondary, FontWeight.Medium),
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (pages.size > 1) {
+                            Spacer(Modifier.width(6.dp))
+                            BasicText(
+                                text = "${topIndex + 1}/${pages.size}",
+                                style = themeStyle(typography.chipLabel, palette.textMuted),
+                                maxLines = 1
+                            )
                         }
-                    )
-                } else Modifier
-            ),
-        padding = 10.dp
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            top.yukonga.miuix.kmp.basic.Icon(
-                imageVector = Icons.Filled.BarChart,
-                contentDescription = null,
-                tint = palette.green,
-                modifier = Modifier.size(17.dp)
-            )
-            Spacer(Modifier.width(5.dp))
-            BasicText(
-                text = "今年数据",
-                style = themeStyle(typography.sectionTitle, palette.textPrimary, FontWeight.Bold),
-                maxLines = 1
-            )
-            Spacer(Modifier.width(10.dp))
-            BasicText(
-                text = yearSubtitle,
-                style = themeStyle(typography.chipLabel, palette.textSecondary, FontWeight.Medium),
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (pages.size > 1) {
-                Spacer(Modifier.width(6.dp))
-                BasicText(
-                    text = "${topIndex + 1}/${pages.size}",
-                    style = themeStyle(typography.chipLabel, palette.textMuted),
-                    maxLines = 1
-                )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val fitted = sharedFitSize(
+                            texts = yearValues,
+                            base = typography.metricValue,
+                            availableWidth = (maxWidth - 18.dp) / 3 - 34.dp,
+                            minSp = 12f
+                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TopMetric(
+                                modifier = Modifier.weight(1f),
+                                label = "收获",
+                                value = formatGrams(page.yearCollected),
+                                valueSize = fitted,
+                                icon = Icons.Filled.Eco,
+                                color = palette.green,
+                                palette = palette
+                            )
+                            VerticalDivider(palette)
+                            TopMetric(
+                                modifier = Modifier.weight(1f),
+                                label = "帮助",
+                                value = formatGrams(page.yearHelped),
+                                valueSize = fitted,
+                                icon = Icons.Filled.Favorite,
+                                color = palette.orange,
+                                palette = palette
+                            )
+                            VerticalDivider(palette)
+                            TopMetric(
+                                modifier = Modifier.weight(1f),
+                                label = "浇水",
+                                value = formatGrams(page.yearWatered),
+                                valueSize = fitted,
+                                icon = Icons.Filled.WaterDrop,
+                                color = palette.blue,
+                                palette = palette
+                            )
+                        }
+                    }
+                }
+            } else {
+                StatsPeriodCard(group[0], page, palette, Modifier.fillMaxWidth())
             }
         }
         Spacer(Modifier.height(6.dp))
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val fitted = sharedFitSize(
-                texts = yearValues,
-                base = typography.metricValue,
-                availableWidth = (maxWidth - 18.dp) / 3 - 34.dp,
-                minSp = 12f
-            )
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-            TopMetric(
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CountCard(
                 modifier = Modifier.weight(1f),
-                label = "收获",
-                value = formatGrams(page.yearCollected),
-                valueSize = fitted,
-                icon = Icons.Filled.Eco,
-                color = palette.green,
+                title = "被水次数",
+                icon = Icons.Filled.Opacity,
+                iconColor = palette.blue,
+                day = page.dayWateredCount,
+                month = page.monthWateredCount,
+                year = page.yearWateredCount,
                 palette = palette
             )
-            VerticalDivider(palette)
-            TopMetric(
+            CountCard(
                 modifier = Modifier.weight(1f),
-                label = "帮助",
-                value = formatGrams(page.yearHelped),
-                valueSize = fitted,
-                icon = Icons.Filled.Favorite,
-                color = palette.orange,
+                title = "浇水次数",
+                icon = Icons.Filled.Water,
+                iconColor = palette.blue,
+                day = page.dayWateringCount,
+                month = page.monthWateringCount,
+                year = page.yearWateringCount,
                 palette = palette
             )
-            VerticalDivider(palette)
-            TopMetric(
-                modifier = Modifier.weight(1f),
-                label = "浇水",
-                value = formatGrams(page.yearWatered),
-                valueSize = fitted,
-                icon = Icons.Filled.WaterDrop,
-                color = palette.blue,
-                palette = palette
-            )
-            }
         }
     }
-    Spacer(Modifier.height(6.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PeriodCard(
-            modifier = Modifier.weight(1f),
+}
+
+/** 把 year/month/day 顺序按行分组：相邻的本月/今日两张半宽卡并排，其余单独占满整行 */
+private fun statsOrderGroups(order: String): List<List<String>> {
+    val tags = order.split("-").filter { it == "year" || it == "month" || it == "day" }
+    val normalized = if (tags.size == 3 && tags.toSet().size == 3) tags else STATS_ORDER_DEFAULT.split("-")
+    val groups = ArrayList<List<String>>()
+    var i = 0
+    while (i < normalized.size) {
+        val current = normalized[i]
+        val next = normalized.getOrNull(i + 1)
+        if (current != "year" && next != null && next != "year") {
+            groups.add(listOf(current, next))
+            i += 2
+        } else {
+            groups.add(listOf(current))
+            i += 1
+        }
+    }
+    return groups
+}
+
+@Composable
+private fun StatsPeriodCard(
+    tag: String,
+    page: IllustratedStatPage,
+    palette: ThemePalette,
+    modifier: Modifier
+) {
+    when (tag) {
+        "month" -> PeriodCard(
+            modifier = modifier,
             title = "本月数据",
             icon = Icons.Filled.CalendarMonth,
             iconColor = palette.green,
@@ -810,37 +883,14 @@ private fun TopStatsSection(
             watered = page.monthWatered,
             palette = palette
         )
-        PeriodCard(
-            modifier = Modifier.weight(1f),
+        "day" -> PeriodCard(
+            modifier = modifier,
             title = "今日数据",
             icon = Icons.Filled.Today,
             iconColor = palette.blue,
             collected = page.dayCollected,
             helped = page.dayHelped,
             watered = page.dayWatered,
-            palette = palette
-        )
-    }
-    Spacer(Modifier.height(6.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        CountCard(
-            modifier = Modifier.weight(1f),
-            title = "被水次数",
-            icon = Icons.Filled.Opacity,
-            iconColor = palette.blue,
-            day = page.dayWateredCount,
-            month = page.monthWateredCount,
-            year = page.yearWateredCount,
-            palette = palette
-        )
-        CountCard(
-            modifier = Modifier.weight(1f),
-            title = "浇水次数",
-            icon = Icons.Filled.Water,
-            iconColor = palette.blue,
-            day = page.dayWateringCount,
-            month = page.monthWateringCount,
-            year = page.yearWateringCount,
             palette = palette
         )
     }

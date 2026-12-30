@@ -438,6 +438,34 @@ class ThemeParserTest {
         }
     }
 
+    @Test
+    fun statsOrderBindingParsesAndValidates() {
+        val pkg = ThemeParser.parse("""
+            {"schema":2,"id":"a","name":"A",
+             "settings":[{"key":"statsOrder","binding":"statsOrder","type":"choice","title":"数据卡片顺序",
+               "default":"year-day-month","options":[
+                 {"value":"year-month-day","label":"今年·本月·今日"},
+                 {"value":"year-day-month","label":"今年·今日·本月"},
+                 {"value":"month-day-year","label":"本月·今日·今年"},
+                 {"value":"day-month-year","label":"今日·本月·今年"},
+                 {"value":"month-year-day","label":"本月·今年·今日"},
+                 {"value":"day-year-month","label":"今日·今年·本月"}
+               ]}],
+             "pages":{"home":{"type":"statsOverview"}}}
+        """.trimIndent(), "3.9.7")
+        val def = pkg.effectiveSettings().first { it.binding == BINDING_STATS_ORDER }
+        assertEquals("year-day-month", def.defaultValue)
+        assertEquals(6, def.options.size)
+        expectFail("不合法") {
+            ThemeParser.parse("""
+                {"schema":2,"id":"a","name":"A",
+                 "settings":[{"key":"statsOrder","binding":"statsOrder","type":"choice","title":"数据卡片顺序",
+                   "default":"year-month-day","options":[{"value":"year-month","label":"错误"}]}],
+                 "pages":{"home":{"type":"statsOverview"}}}
+            """.trimIndent())
+        }
+    }
+
     private fun expectFail(expectedPart: String, block: () -> Unit) {
         try {
             block()

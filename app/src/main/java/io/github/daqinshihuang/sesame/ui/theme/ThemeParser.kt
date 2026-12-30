@@ -39,13 +39,15 @@ object ThemeParser {
         BINDING_GLASS_REFRACTION to ThemeSettingType.CHOICE,
         BINDING_CLASSIC_TEXT_STYLE to ThemeSettingType.CHOICE,
         BINDING_REPLACE_HOME_ONLY to ThemeSettingType.BOOLEAN,
-        BINDING_LOG_CATEGORY_STYLE to ThemeSettingType.CHOICE
+        BINDING_LOG_CATEGORY_STYLE to ThemeSettingType.CHOICE,
+        BINDING_STATS_ORDER to ThemeSettingType.CHOICE
     )
     private val BINDING_VALUES = mapOf(
         BINDING_GLASS_LEVEL to setOf("off", "standard", "enhanced"),
         BINDING_GLASS_REFRACTION to setOf("weak", "medium", "strong"),
         BINDING_CLASSIC_TEXT_STYLE to setOf("theme", "classic"),
-        BINDING_LOG_CATEGORY_STYLE to setOf("dropdown", "tabs")
+        BINDING_LOG_CATEGORY_STYLE to setOf("dropdown", "tabs"),
+        BINDING_STATS_ORDER to STATS_ORDER_VALUES
     )
     private val BINDING_DEFAULT = mapOf(
         BINDING_FLOATING_NAV to "true",
@@ -54,7 +56,8 @@ object ThemeParser {
         BINDING_GLASS_REFRACTION to "medium",
         BINDING_CLASSIC_TEXT_STYLE to "theme",
         BINDING_REPLACE_HOME_ONLY to "false",
-        BINDING_LOG_CATEGORY_STYLE to "dropdown"
+        BINDING_LOG_CATEGORY_STYLE to "dropdown",
+        BINDING_STATS_ORDER to STATS_ORDER_DEFAULT
     )
 
     /** 允许的声明式组件类型（容器类可带 children） */
